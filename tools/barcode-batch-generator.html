@@ -135,7 +135,7 @@ tr:hover td { background: #f8f9ff; }
     <div class="card no-print">
       <h2>一括コピペ（テキスト解析）</h2>
       <div class="hint">
-        商品リストのテキストをそのまま貼り付けてください。改行なしで連続していてもOKです。<br>
+        商品リストのテキストをそのまま貼り付けてください。改行なしの連続テキストでも、タブ区切り（TSV / スプレッドシートやSlackからのコピー）でもOKです。<br>
         「B＋9桁英数字」をASINとして検出し、次のASIN直前の数字の<strong>下から2桁目（10の位）</strong>を必要枚数として、その枚数分の行を生成します。
       </div>
       <textarea id="bulk-input" placeholder="例: B079H93K8Sキレイキレイ… 殺菌11B07RL5SRPTZiploc… 5枚11B08YL98RFHバランスパワービッグ(スイートポテト)22"></textarea>
@@ -279,11 +279,17 @@ function parseAsinText(raw) {
     const bodyEnd = i + 1 < matches.length ? matches[i + 1].index : text.length;
     const body = text.slice(bodyStart, bodyEnd);
 
-    // 本体末尾の「数字の連続」を取得（後ろに改行・記号・空白が付いていてもOK）
-    const numMatch = body.match(/([0-9]+)[^0-9]*$/);
+    // 本体末尾の数字を取得。TSV（タブ区切り）やスプレッドシートからのコピーでは
+    // 枚数とステータスが「2 <タブ> 2」のように別セルに分かれるため、
+    // 「空白・タブ・改行だけを挟んで連続する数字群」を1つの数字列とみなす。
+    //   "…ポテト)22"                 → "22"          → 10の位 2 → 2枚
+    //   "…ポテト)\t2\t2"             → "2"+"2"="22"  → 10の位 2 → 2枚（TSV）
+    //   "…ミッドブルー 103550\t1\t1" → "10355011"    → 10の位 1 → 1枚
+    const tailRe = /((?:[0-9]+\s+)*[0-9]+)[^0-9]*$/;
+    const numMatch = body.match(tailRe);
     let qty = 1;
     if (numMatch) {
-      const numStr = numMatch[1];
+      const numStr = numMatch[1].replace(/\s+/g, '');
       // 下から2桁目（10の位）が必要枚数。1桁しかない場合は判定不能なので1枚。
       if (numStr.length >= 2) {
         const tens = parseInt(numStr.charAt(numStr.length - 2), 10);
@@ -292,7 +298,7 @@ function parseAsinText(raw) {
     }
 
     // 商品名（参考表示用）：末尾の数字ブロックを取り除いた残り
-    const name = body.replace(/([0-9]+)[^0-9]*$/, '').trim();
+    const name = body.replace(tailRe, '').trim();
     results.push({ asin, qty, name });
   }
   return results;
