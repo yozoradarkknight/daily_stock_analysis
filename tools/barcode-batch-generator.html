@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>バーコード一括発行ツール</title>
+<script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Hiragino Sans', Roboto, sans-serif;
+  background: #f0f2f5;
+  padding: 20px;
+  color: #1a1a2e;
+}
+.container { max-width: 960px; margin: 0 auto; }
+.header {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: white; padding: 24px 32px; border-radius: 16px; margin-bottom: 24px;
+}
+.header h1 { font-size: 24px; font-weight: 700; }
+.header p { opacity: 0.85; margin-top: 6px; font-size: 14px; }
+
+.card {
+  background: white; border-radius: 12px; padding: 24px;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.08); margin-bottom: 16px;
+}
+.card h2 { font-size: 16px; font-weight: 600; margin-bottom: 6px; color: #333; }
+.card .hint { font-size: 12.5px; color: #888; margin-bottom: 14px; line-height: 1.6; }
+
+textarea {
+  width: 100%; min-height: 110px; resize: vertical;
+  padding: 10px 12px; border: 2px solid #e0e0e0; border-radius: 8px;
+  font-size: 14px; outline: none; transition: 0.2s; font-family: inherit;
+  line-height: 1.5;
+}
+textarea:focus { border-color: #667eea; box-shadow: 0 0 0 3px rgba(102,126,234,0.15); }
+
+.input-row { display: flex; gap: 12px; margin-top: 12px; flex-wrap: wrap; }
+.input-row input {
+  flex: 1; min-width: 180px;
+  padding: 9px 12px;
+  border: 2px solid #e0e0e0;
+  border-radius: 8px; font-size: 15px; outline: none; transition: 0.2s;
+}
+.input-row input:focus { border-color: #667eea; box-shadow: 0 0 0 3px rgba(102,126,234,0.15); }
+button.primary {
+  padding: 9px 26px;
+  background: #667eea; color: white; border: none;
+  border-radius: 8px; font-size: 15px; font-weight: 600; cursor: pointer; transition: 0.2s;
+}
+button.primary:hover { background: #5a6fd6; transform: translateY(-1px); }
+
+.parse-result {
+  margin-top: 12px; font-size: 13px; line-height: 1.7;
+  background: #f2f6ff; border: 1px solid #d6e2ff; border-radius: 8px;
+  padding: 10px 14px; color: #35508a; display: none; white-space: pre-wrap;
+}
+.parse-result.error { background: #fff3f3; border-color: #ffd6d6; color: #a03030; }
+.parse-result.show { display: block; }
+
+.preview-area { text-align: center; padding: 16px 8px 8px; min-height: 90px; }
+.preview-area svg { max-width: 100%; height: auto; }
+.preview-text { text-align: center; font-size: 13px; color: #888; margin-top: 8px; }
+
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th {
+  background: #f8f9fa; padding: 10px 12px; text-align: left;
+  font-weight: 600; color: #555; border-bottom: 2px solid #e0e0e0;
+}
+td { padding: 10px 12px; border-bottom: 1px solid #eee; vertical-align: middle; }
+td svg { display: block; max-width: 220px; height: auto; }
+td.name-cell { font-size: 12.5px; color: #666; max-width: 240px; word-break: break-all; }
+tr:hover td { background: #f8f9ff; }
+.actions button {
+  padding: 4px 10px; border: 1px solid #ddd; border-radius: 4px;
+  background: white; cursor: pointer; font-size: 12px;
+}
+.actions button:hover { background: #fee; color: #c00; border-color: #fcc; }
+.empty { text-align: center; color: #aaa; padding: 40px 0; font-size: 14px; }
+.count-badge {
+  display: inline-block; background: #eef1ff; color: #5a6fd6;
+  border-radius: 10px; padding: 2px 10px; font-size: 12px; font-weight: 600;
+  margin-left: 8px; vertical-align: 1px;
+}
+
+.tabs { display: flex; gap: 4px; margin-bottom: 20px; }
+.tab {
+  padding: 10px 24px; border-radius: 8px 8px 0 0; cursor: pointer;
+  font-weight: 600; font-size: 14px; color: #888; background: #e8e8e8;
+  transition: 0.2s; border: none;
+}
+.tab.active { color: #667eea; background: white; }
+.tab-content { display: none; }
+.tab-content.active { display: block; }
+
+.bulk-actions { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
+.bulk-actions button {
+  padding: 8px 16px; border: 1px solid #ddd; border-radius: 6px;
+  background: white; cursor: pointer; font-size: 13px; font-weight: 500;
+  transition: 0.2s;
+}
+.bulk-actions button:hover { background: #667eea; color: white; border-color: #667eea; }
+.bulk-actions button.danger:hover { background: #e74c3c; border-color: #e74c3c; }
+
+@media print {
+  .header, .tabs, .bulk-actions, .actions, .no-print { display: none !important; }
+  .card { box-shadow: none; border: none; padding: 0; }
+  body { background: white; padding: 0; }
+  td svg { max-width: 170px; }
+  tr { break-inside: avoid; }
+}
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="header no-print">
+    <h1>📊 バーコード一括発行ツール</h1>
+    <p>リストをコピペすると、ASINと「必要枚数（末尾数字の10の位）」を自動で読み取ってバーコード化します</p>
+  </div>
+
+  <div class="tabs no-print">
+    <button class="tab active" onclick="switchTab('asin')">ASIN バーコード</button>
+    <button class="tab" onclick="switchTab('bin')">Bin ID バーコード</button>
+  </div>
+
+  <!-- ============ ASIN タブ ============ -->
+  <div id="tab-asin" class="tab-content active">
+    <div class="card no-print">
+      <h2>一括コピペ（テキスト解析）</h2>
+      <div class="hint">
+        商品リストのテキストをそのまま貼り付けてください。改行なしで連続していてもOKです。<br>
+        「B＋9桁英数字」をASINとして検出し、次のASIN直前の数字の<strong>下から2桁目（10の位）</strong>を必要枚数として、その枚数分の行を生成します。
+      </div>
+      <textarea id="bulk-input" placeholder="例: B079H93K8Sキレイキレイ… 殺菌11B07RL5SRPTZiploc… 5枚11B08YL98RFHバランスパワービッグ(スイートポテト)22"></textarea>
+      <div class="input-row">
+        <button class="primary" onclick="parseBulk()">解析して追加</button>
+      </div>
+      <div id="parse-result" class="parse-result"></div>
+    </div>
+
+    <div class="card no-print">
+      <h2>手動追加（1件ずつ）</h2>
+      <div class="hint">ASINを直接入力します。入力中はリアルタイムでバーコードをプレビューします。</div>
+      <div class="input-row">
+        <input type="text" id="asin-input" placeholder="例: B00EU2R570" oninput="previewBarcode('asin')" onkeydown="if(event.key==='Enter')addAsin()">
+        <button class="primary" onclick="addAsin()">追加</button>
+      </div>
+      <div class="preview-area">
+        <svg id="asin-preview-svg"></svg>
+        <div id="asin-preview-text" class="preview-text">ASINを入力するとここにプレビューが表示されます</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>ASIN 一覧<span id="asin-count" class="count-badge no-print">0枚</span></h2>
+      <table>
+        <thead><tr><th>#</th><th>ASIN</th><th class="no-print">商品名（参考）</th><th>バーコード</th><th class="no-print"></th></tr></thead>
+        <tbody id="asin-list"></tbody>
+      </table>
+      <div class="bulk-actions no-print">
+        <button onclick="printTable()">🖨 印刷</button>
+        <button onclick="exportCSV('asin')">📥 CSV出力</button>
+        <button class="danger" onclick="clearTable('asin')">🗑 全削除</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ Bin ID タブ ============ -->
+  <div id="tab-bin" class="tab-content">
+    <div class="card no-print">
+      <h2>Bin ID 入力</h2>
+      <div class="hint">任意のテキストをそのままCODE128でバーコード化します。入力中はリアルタイムでプレビューします。</div>
+      <div class="input-row">
+        <input type="text" id="bin-input" placeholder="例: 1-20-3A" oninput="previewBarcode('bin')" onkeydown="if(event.key==='Enter')addBin()">
+        <button class="primary" onclick="addBin()">追加</button>
+      </div>
+      <div class="preview-area">
+        <svg id="bin-preview-svg"></svg>
+        <div id="bin-preview-text" class="preview-text">Bin IDを入力するとここにプレビューが表示されます</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Bin ID 一覧<span id="bin-count" class="count-badge no-print">0枚</span></h2>
+      <table>
+        <thead><tr><th>#</th><th>Bin ID</th><th>バーコード</th><th class="no-print"></th></tr></thead>
+        <tbody id="bin-list"></tbody>
+      </table>
+      <div class="bulk-actions no-print">
+        <button onclick="printTable()">🖨 印刷</button>
+        <button onclick="exportCSV('bin')">📥 CSV出力</button>
+        <button class="danger" onclick="clearTable('bin')">🗑 全削除</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+'use strict';
+
+// ===== データ保存（qty分は展開済みのフラット配列。1要素 = バーコード1枚） =====
+// asinData: [{ code: 'B079H93K8S', name: '商品名（参考）' }, ...]
+// binData:  [{ code: '1-20-3A' }, ...]
+let asinData = loadData('bbg_asins');
+let binData = loadData('bbg_bins');
+
+function loadData(key) {
+  try {
+    const raw = JSON.parse(localStorage.getItem(key) || '[]');
+    if (!Array.isArray(raw)) return [];
+    // 旧形式（文字列配列）もオブジェクト形式に吸収する
+    return raw
+      .map(item => typeof item === 'string' ? { code: item } : item)
+      .filter(item => item && typeof item.code === 'string' && item.code !== '');
+  } catch (e) {
+    return [];
+  }
+}
+
+function saveData(type) {
+  if (type === 'asin') localStorage.setItem('bbg_asins', JSON.stringify(asinData));
+  else localStorage.setItem('bbg_bins', JSON.stringify(binData));
+}
+
+// ===== タブ切替 =====
+function switchTab(tab) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+  const idx = tab === 'asin' ? 0 : 1;
+  document.querySelectorAll('.tab')[idx].classList.add('active');
+  document.getElementById('tab-' + tab).classList.add('active');
+}
+
+// =====================================================================
+// テキスト解析の心臓部
+// =====================================================================
+
+// 正規化：全角英数字→半角、不可視文字の除去、空白の統一。
+// コピー元（管理画面やスプレッドシート）由来のゼロ幅スペース・BOM・
+// 改行コード・全角数字に正規表現が騙されないようにするための前処理。
+function normalizeText(str) {
+  return str
+    // 全角英数字 → 半角（２２ → 22、Ｂ０７ → B07）
+    .replace(/[Ａ-Ｚａ-ｚ０-９]/g, s => String.fromCharCode(s.charCodeAt(0) - 0xFEE0))
+    // ゼロ幅スペース/ZWNJ/ZWJ/LRM/RLM・ワードジョイナ・BOM・ソフトハイフンを除去
+    .replace(/[​-‏⁠﻿­]/g, '')
+    // ノーブレークスペース・全角スペース → 半角スペース
+    .replace(/[ 　]/g, ' ');
+}
+
+// 一括テキストを解析して [{asin, qty, name}] を返す。
+//
+// アプローチ：split ではなく matchAll で「ASINの出現位置」を先に全部確定し、
+// 「あるASINの直後 〜 次のASINの直前」を商品データ本体として切り出す。
+// これにより改行・空白の有無や商品名内の数字に影響されない。
+//
+// 枚数判定：商品データ本体の末尾にある「数字の連続」を取り、その下から
+// 2桁目（10の位）を必要枚数とする。
+//   「…殺菌11」        → 末尾数字 "11"       → 10の位 1 → 1枚
+//   「…103550」+「11」 → 末尾数字 "10355011" → 10の位 1 → 1枚
+//   「…ポテト)22」     → 末尾数字 "22"       → 10の位 2 → 2枚
+function parseAsinText(raw) {
+  const text = normalizeText(raw);
+  // ASINは「大文字のB + 大文字英数字9桁」。小文字を許可すると商品名中の
+  // 英単語（例: "bag"...) に誤マッチするため、大文字限定で走査する。
+  const matches = [...text.matchAll(/B[0-9A-Z]{9}/g)];
+  const results = [];
+
+  for (let i = 0; i < matches.length; i++) {
+    const asin = matches[i][0];
+    const bodyStart = matches[i].index + asin.length;
+    const bodyEnd = i + 1 < matches.length ? matches[i + 1].index : text.length;
+    const body = text.slice(bodyStart, bodyEnd);
+
+    // 本体末尾の「数字の連続」を取得（後ろに改行・記号・空白が付いていてもOK）
+    const numMatch = body.match(/([0-9]+)[^0-9]*$/);
+    let qty = 1;
+    if (numMatch) {
+      const numStr = numMatch[1];
+      // 下から2桁目（10の位）が必要枚数。1桁しかない場合は判定不能なので1枚。
+      if (numStr.length >= 2) {
+        const tens = parseInt(numStr.charAt(numStr.length - 2), 10);
+        if (tens >= 1) qty = tens;
+      }
+    }
+
+    // 商品名（参考表示用）：末尾の数字ブロックを取り除いた残り
+    const name = body.replace(/([0-9]+)[^0-9]*$/, '').trim();
+    results.push({ asin, qty, name });
+  }
+  return results;
+}
+
+// ===== 一括コピペの解析実行 =====
+function parseBulk() {
+  const textarea = document.getElementById('bulk-input');
+  const resultEl = document.getElementById('parse-result');
+  const raw = textarea.value;
+
+  if (!raw.trim()) {
+    showParseResult('テキストが空です。商品リストを貼り付けてください。', true);
+    return;
+  }
+
+  const parsed = parseAsinText(raw);
+  if (parsed.length === 0) {
+    showParseResult('ASIN（大文字のBから始まる10桁の英数字）が見つかりませんでした。', true);
+    return;
+  }
+
+  let total = 0;
+  const lines = parsed.map(p => {
+    // 必要枚数の分だけ同じASINを連続で追加（22 → 2行）
+    for (let k = 0; k < p.qty; k++) {
+      asinData.push({ code: p.asin, name: p.name });
+      total++;
+    }
+    return `・${p.asin} × ${p.qty}枚${p.name ? '（' + truncate(p.name, 30) + '）' : ''}`;
+  });
+
+  saveData('asin');
+  renderTable('asin');
+  textarea.value = '';
+  showParseResult(`✅ ${parsed.length}件のASINを検出し、合計 ${total}枚 を追加しました\n` + lines.join('\n'), false);
+}
+
+function showParseResult(msg, isError) {
+  const el = document.getElementById('parse-result');
+  el.textContent = msg;
+  el.classList.toggle('error', isError);
+  el.classList.add('show');
+}
+
+function truncate(s, n) {
+  return s.length > n ? s.slice(0, n) + '…' : s;
+}
+
+// ===== 手動追加（ASIN） =====
+function addAsin() {
+  const input = document.getElementById('asin-input');
+  const val = normalizeText(input.value).trim();
+  if (!val) return;
+  asinData.push({ code: val.toUpperCase() });
+  saveData('asin');
+  input.value = '';
+  renderTable('asin');
+  previewBarcode('asin');
+}
+
+// ===== 手動追加（Bin ID） =====
+function addBin() {
+  const input = document.getElementById('bin-input');
+  const val = input.value.trim();
+  if (!val) return;
+  binData.push({ code: val });
+  saveData('bin');
+  input.value = '';
+  renderTable('bin');
+  previewBarcode('bin');
+}
+
+// ===== リアルタイムプレビュー =====
+function previewBarcode(type) {
+  const val = document.getElementById(type + '-input').value.trim();
+  const svg = document.getElementById(type + '-preview-svg');
+  const textEl = document.getElementById(type + '-preview-text');
+  const emptyMsg = type === 'asin'
+    ? 'ASINを入力するとここにプレビューが表示されます'
+    : 'Bin IDを入力するとここにプレビューが表示されます';
+
+  if (!val) {
+    svg.innerHTML = '';
+    textEl.textContent = emptyMsg;
+    return;
+  }
+  try {
+    JsBarcode(svg, val, {
+      format: 'CODE128',
+      width: 2, height: 60,
+      displayValue: true,
+      fontSize: 16,
+      margin: 8
+    });
+    textEl.textContent = '';
+  } catch (e) {
+    svg.innerHTML = '';
+    textEl.textContent = '⚠ バーコード生成エラー: ' + e.message;
+  }
+}
+
+// ===== 個別削除 =====
+function deleteItem(type, index) {
+  const data = type === 'asin' ? asinData : binData;
+  data.splice(index, 1);
+  saveData(type);
+  renderTable(type);
+}
+
+// ===== 全削除 =====
+function clearTable(type) {
+  if (!confirm('本当にすべて削除しますか？')) return;
+  if (type === 'asin') asinData = [];
+  else binData = [];
+  saveData(type);
+  renderTable(type);
+}
+
+// ===== HTMLエスケープ =====
+function escapeHtml(s) {
+  return String(s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
+// ===== テーブル描画 =====
+function renderTable(type) {
+  const data = type === 'asin' ? asinData : binData;
+  const tbody = document.getElementById(type + '-list');
+  const countEl = document.getElementById(type + '-count');
+  countEl.textContent = data.length + '枚';
+
+  const colspan = type === 'asin' ? 5 : 4;
+  if (data.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="${colspan}" class="empty">データがありません。上の入力欄から追加してください</td></tr>`;
+    return;
+  }
+
+  let html = '';
+  data.forEach((item, i) => {
+    const nameCell = type === 'asin'
+      ? `<td class="name-cell no-print">${escapeHtml(item.name || '')}</td>`
+      : '';
+    html += `<tr>
+      <td>${i + 1}</td>
+      <td><strong>${escapeHtml(item.code)}</strong></td>
+      ${nameCell}
+      <td><svg id="${type}-bcode-${i}"></svg></td>
+      <td class="actions no-print"><button onclick="deleteItem('${type}', ${i})">削除</button></td>
+    </tr>`;
+  });
+  tbody.innerHTML = html;
+
+  // DOM反映後にバーコードを描画
+  requestAnimationFrame(() => {
+    data.forEach((item, i) => {
+      const el = document.getElementById(`${type}-bcode-${i}`);
+      if (!el) return;
+      try {
+        JsBarcode(el, item.code, {
+          format: 'CODE128', width: 1.5, height: 40,
+          displayValue: true, fontSize: 12, margin: 4
+        });
+      } catch (e) {
+        el.outerHTML = '<span style="color:#c00;font-size:12px;">⚠ 生成不可</span>';
+      }
+    });
+  });
+}
+
+// ===== 印刷（表示中のタブのみが印刷される） =====
+function printTable() {
+  window.print();
+}
+
+// ===== CSV出力 =====
+function exportCSV(type) {
+  const data = type === 'asin' ? asinData : binData;
+  if (data.length === 0) { alert('データがありません'); return; }
+
+  const csvQuote = v => '"' + String(v).replace(/"/g, '""') + '"';
+  let csv = '﻿'; // BOM（Excelでの文字化け防止）
+  if (type === 'asin') {
+    csv += '番号,ASIN,商品名\n';
+    data.forEach((item, i) => { csv += `${i + 1},${csvQuote(item.code)},${csvQuote(item.name || '')}\n`; });
+  } else {
+    csv += '番号,Bin ID\n';
+    data.forEach((item, i) => { csv += `${i + 1},${csvQuote(item.code)}\n`; });
+  }
+
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = type === 'asin' ? 'barcode_asins.csv' : 'barcode_bins.csv';
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+// ===== 初期表示 =====
+renderTable('asin');
+renderTable('bin');
+</script>
+</body>
+</html>

@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- [新功能] 新增独立单文件工具 `tools/barcode-batch-generator.html`：ASIN / Bin ID 条形码批量生成器，支持乱序文本一键解析（按末尾数字十位判定生成枚数）、实时预览、localStorage 持久化、CSV 导出与打印。
 - [改进] TickFlow 扩展为可选 A 股日 K、实时行情、股票列表/名称数据源，并为日 K 请求增加 count、完整性校验和批量预取缓存保护。
 - [修复] API 异步批量分析共享概念板块排行缓存，避免同批多股重复拉取全市场概念排行。
 - [文档] 补齐概念板块排行字段契约与通知报告行业/概念类型列展示说明。
